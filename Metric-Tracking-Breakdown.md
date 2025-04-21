@@ -1,13 +1,22 @@
-# Agile Delivery Metrics Requirements Breakdown (Updated)
-
 ## Epic: Implement an Interactive Agile Program Delivery Metrics Dashboard
 
-### Description
-To provide program leadership, teams, and stakeholders with clear visibility into the progress, efficiency, predictability, and quality of the product delivery lifecycle using data sourced from GitHub. This enables data-driven decision-making, identification of bottlenecks, and continuous improvement efforts.
+### Detailed Description
 
-**Executive Value:**  
-Offers a consolidated view of program health, enabling executives to quickly assess delivery trajectory, forecast potential risks, understand team performance, and make strategic decisions regarding resource allocation and release planning.
+To empower program leadership, teams, and stakeholders with a comprehensive, unified dashboard that provides real-time visibility into the end-to-end delivery lifecycle of our agile program. This dashboard will leverage data directly from GitHub Projects and issues for all program teams, consolidating key delivery and quality metrics across multiple products, releases, and teams (including feature delivery and support/infrastructure teams).
 
+The goal is to enable data-driven decision-making at all organizational levels—executive, program, and team—by providing actionable insights into progress, efficiency, predictability, and quality. The dashboard will support filtering and drill-down on multiple dimensions, including team, milestone, sprint, and issue type hierarchy, allowing stakeholders to:
+
+- Track release and sprint progress (burndown/burnup, velocity, throughput) relative to objectives.
+- Assess reliability of release and sprint forecasts, and identify trends in scope creep or delivery predictability.
+- Visualize workflow efficiency (cycle time, lead time, time in status, blocked time) to highlight process bottlenecks and improvement opportunities.
+- Monitor work in progress, aging items, and overall workload distribution.
+- Evaluate product and process quality through metrics on defect escape rate, defect density, and reopened issues.
+- Identify cross-team dependencies and support contributions.
+- Analyze key trends and patterns over time to support continuous improvement and proactive risk management.
+
+The dashboard will be designed for both executive overviews and operational drill-down, with interactive, configurable widgets/cards for each metric. Data will be updated automatically at regular intervals (e.g., daily/hourly), ensuring decisions are based on current information. Data integration will be robust and flexible, leveraging GitHub APIs, webhooks, or scheduled data exports into a SQL database to support advanced analytics and visualization.
+
+Ultimately, this initiative will drive higher delivery transparency, accountability, and continuous improvement across the program, aligning teams and leadership around shared, objective measures of delivery health and success.
 ---
 
 ## Feature: Release Progress Tracking

@@ -402,86 +402,123 @@ gitGraph
 
 ## 13. Combined Strategy
 
+The following chart is not 100% accurate and needs tweaking or is perhaps too complicated to represent as one graph.
+
 ```mermaid
 %%{ init: { 'logLevel': 'debug', 'theme': 'base', 'gitGraph': {'showBranches': true, 'showCommitLabel': true, 'mainBranchName': 'main'} } }%%
-gitGraph
-    commit id: "v1.1.0" type: NORMAL tag: "v1.1.0" %% Represents last production state (Shared Repo) %%
+%% This chart represents the *conceptual coordination* across multiple repos. %%
+%% 'main' & 'release/*' conceptually track shared repos (UI, APIM) & integration points. %%
+%% Tool branches show primary repo activity. Team C's Tool 3 uses TBD. %%
 
-    %% === Release 1.2 Lifecycle (Shared Repo) ===
+gitGraph
+    %% --- Tool 3 (Team C - TBD) ---
+    branch Tool3/main
+    checkout Tool3/main
+    commit id: "T3: Start (TBD)" type: REVERSE
+    commit id: "T3: feat(C1): Dev" type: REVERSE
+    commit id: "T3: feat(C2): Dev (Ready for R1.2)" type: REVERSE
+
+    %% --- Tool 1 (Team A - OneFlow) ---
+    branch Tool1/main
+    checkout Tool1/main
+    commit id: "T1: Start (OneFlow)" type: NORMAL
+
+    %% --- Tool 2 (Team B - OneFlow) ---
+    branch Tool2/main
+    checkout Tool2/main
+    commit id: "T2: Start (OneFlow)" type: NORMAL
+
+    %% --- Main Coordinated Timeline (UI/APIM/Integration) ---
+    checkout main
+    commit id: "v1.1.0" type: NORMAL tag: "v1.1.0" %% Baseline UI, APIM, Tools %%
+
+    %% === Release 1.2 Lifecycle (Coordination Point) ===
     branch release/1.2.0
     checkout release/1.2.0
-    commit id: "R1.2: Prep Branch" type: NORMAL
-    commit id: "R1.2: Deployed to Dev1" type: HIGHLIGHT
+    commit id: "R1.2: Prep UI/APIM/etc." type: NORMAL
+    commit id: "R1.2: Deployed to Dev1 Env" type: HIGHLIGHT
 
-    %% Feature A (OneFlow - Team A/B)
-    branch feature/A-123
-    checkout feature/A-123
-    commit id: "feat(A-123): Team A/B Dev" type: NORMAL
-    commit id: "feat(A-123): Team A/B Tests" type: NORMAL
+    %% Feature A (Team A - Tool 1 - OneFlow)
+    %% Branches conceptually from Tool1, targets release/1.2.0
+    branch feature/A-T1-123
+    checkout feature/A-T1-123
+    commit id: "feat(A-T1): Dev" type: NORMAL
     checkout release/1.2.0
-    merge feature/A-123 id: "R1.2: Merge PR A-123 (Team A/B)" type: NORMAL
-    commit id: "R1.2: A Deployed to Dev1/QC1" type: HIGHLIGHT
+    merge feature/A-T1-123 id: "R1.2: Merge PR A-T1 (Tool1)" type: NORMAL
 
-    %% Feature B (Integration from Team C's TBD Process)
-    %% This branch represents the work from Team C being integrated into the shared release
-    branch feature/B-456-from-TBD
-    checkout feature/B-456-from-TBD
-    commit id: "feat(B-456): Team C TBD Work" type: NORMAL %% Represents code ready for PR %%
-    commit id: "feat(B-456): Team C Tests" type: NORMAL
+    %% Feature B (Team B - Tool 2 & UI - OneFlow)
+    %% Branches conceptually from Tool2/UI, targets release/1.2.0
+    branch feature/B-T2-UI-456
+    checkout feature/B-T2-UI-456
+    commit id: "feat(B-T2): Dev Tool2" type: NORMAL
+    commit id: "feat(B-UI): Dev UI" type: NORMAL
     checkout release/1.2.0
-    merge feature/B-456-from-TBD id: "R1.2: Merge PR B-456 (Team C)" type: NORMAL
-    commit id: "R1.2: A+B Deployed to Dev1/QC1" type: HIGHLIGHT %% DoD met in QC1 %%
+    merge feature/B-T2-UI-456 id: "R1.2: Merge PR B-T2-UI (Tool2, UI)" type: NORMAL
+    commit id: "R1.2: A+B Deployed to Dev1/QC1" type: HIGHLIGHT
+
+    %% Feature C (Team C - Tool 3 TBD Integration)
+    %% Integration branch created from Tool3/main TBD work, targets release/1.2.0
+    checkout Tool3/main
+    commit id: "T3: feat(C3): More Dev" type: REVERSE %% Concurrent TBD work on Tool3/main %%
+    branch feature/C-T3-integ-789
+    checkout feature/C-T3-integ-789
+    commit id: "feat(C-T3): Prep for Release PR" type: REVERSE %% Indicate TBD origin %%
+    checkout release/1.2.0
+    merge feature/C-T3-integ-789 id: "R1.2: Merge PR C-T3 (Tool3 TBD Integ.)" type: NORMAL
+    commit id: "R1.2: A+B+C Deployed to Dev1/QC1" type: HIGHLIGHT
 
     %% === Release 1.3 Lifecycle (Concurrent) ===
-    checkout main %% Branch next release from main
+    checkout main
     branch release/1.3.0
     checkout release/1.3.0
-    commit id: "R1.3: Prep Branch" type: NORMAL
-    commit id: "R1.3: Deployed to Dev2" type: HIGHLIGHT
+    commit id: "R1.3: Prep UI/APIM/etc." type: NORMAL
+    commit id: "R1.3: Deployed to Dev2 Env" type: HIGHLIGHT
 
-    %% Feature C (OneFlow - Team A/B)
-    branch feature/C-789
-    checkout feature/C-789
-    commit id: "feat(C-789): Team A/B Dev" type: NORMAL
+    %% Feature D (Team A - APIM - OneFlow)
+    branch feature/A-APIM-101
+    checkout feature/A-APIM-101
+    commit id: "feat(A-APIM): Dev APIM" type: NORMAL
     checkout release/1.3.0
-    merge feature/C-789 id: "R1.3: Merge PR C-789 (Team A/B)" type: NORMAL
-    commit id: "R1.3: C Deployed to Dev2/QC2" type: HIGHLIGHT %% DoD met in QC2 %%
+    merge feature/A-APIM-101 id: "R1.3: Merge PR A-APIM" type: NORMAL
+    commit id: "R1.3: D Deployed to Dev2/QC2" type: HIGHLIGHT
 
     %% === Finalizing Release 1.2 ===
     checkout release/1.2.0
-    commit id: "R1.2: Stabilization Fixes" type: NORMAL
-    commit id: "R1.2: Deployed to QC1 (Final QA)" type: HIGHLIGHT
-    commit id: "R1.2: Deployed to PreProd (UAT)" type: REVERSE
+    commit id: "R1.2: Stabilize UI/Tools" type: NORMAL
+    commit id: "R1.2: Deployed QC1 Final QA" type: HIGHLIGHT
+    commit id: "R1.2: Deployed PreProd UAT" type: REVERSE
 
     checkout main
-    merge release/1.2.0 id: "Merge R1.2 to main" type: NORMAL
+    merge release/1.2.0 id: "Merge R1.2 to main (UI, APIM, Tools)" type: NORMAL
     commit id: "PROD Deploy v1.2.0" type: NORMAL tag: "v1.2.0"
 
-    %% === Hotfix Example ===
+    %% === Hotfix Example (Affecting UI - OneFlow) ===
     checkout main
-    branch hotfix/HF-001
-    checkout hotfix/HF-001
-    commit id: "fix(HF-001): Critical Prod Issue" type: NORMAL
-    commit id: "fix(HF-001): Tested" type: NORMAL
+    branch hotfix/HF-001-UI
+    checkout hotfix/HF-001-UI
+    commit id: "fix(HF-UI): Critical Prod Issue" type: NORMAL
     checkout main
-    merge hotfix/HF-001 id: "Merge HF-001 to main" type: NORMAL
+    merge hotfix/HF-001-UI id: "Merge HF-001 to main (UI)" type: NORMAL
     commit id: "PROD Deploy v1.2.1" type: NORMAL tag: "v1.2.1"
 
-    %% Merge Hotfix forward to active release branches
+    %% Forward-merge Hotfix into relevant release branch (UI)
     checkout release/1.3.0
-    merge hotfix/HF-001 id: "R1.3: Merge HF-001" type: NORMAL
-    commit id: "R1.3: C+HF Deployed to Dev2/QC2" type: HIGHLIGHT
+    merge hotfix/HF-001-UI id: "R1.3: Merge HF-001 (UI)" type: NORMAL
+    commit id: "R1.3: D+HF Deployed Dev2/QC2" type: HIGHLIGHT
+
+    %% Continue TBD on Tool 3 independently
+    checkout Tool3/main
+    commit id: "T3: feat(C4): Ongoing TBD Dev" type: REVERSE
 
     %% === Continue Release 1.3 ===
     checkout release/1.3.0
-    %% ... more features merge (could be from Team A/B or Team C) ...
-    commit id: "R1.3: Add Feature D (Team A/B)" type: NORMAL
-    commit id: "R1.3: Add Feature E (Team C)" type: NORMAL
-    commit id: "R1.3: Stabilization & Final QA" type: HIGHLIGHT
-    commit id: "R1.3: Deployed to PreProd (UAT)" type: REVERSE
+    %% ... more features merge ...
+    commit id: "R1.3: Stabilize & Final QA" type: HIGHLIGHT
+    commit id: "R1.3: Deployed PreProd UAT" type: REVERSE
     checkout main
-    merge release/1.3.0 id: "Merge R1.3 to main" type: NORMAL
+    merge release/1.3.0 id: "Merge R1.3 to main (UI, APIM, Tools)" type: NORMAL
     commit id: "PROD Deploy v1.3.0" type: NORMAL tag: "v1.3.0"
+
 ```
 
 ### How the Coordination Chart Works

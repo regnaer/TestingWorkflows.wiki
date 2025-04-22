@@ -228,6 +228,85 @@ This strategy applies to Teams A and B for all repositories they work on (Tool 1
 | **Pre-Production**| UAT, Final Release Validation, Prod Dry-run   | **CI/CD:** Manual trigger or auto-deploy from approved `release/*` branch (specific commit/tag).                  | User Acceptance Testing (UAT), Full Regression Suite, Security Penetration Testing, Performance Load Testing | Mimic Prod config closely, Use anonymized Prod-like data, Final stakeholder sign-off, Deploy Prod version | Re-deploy previous stable build from `release/*`, Fix forward on `release/*` branch & redeploy | N/A (Deploys from `release/*` branches)                |
 | **PROD**         | End-user operation                              | **CI/CD:** Manual trigger deployment of a tagged commit on `main`.                                               | Smoke Tests (post-deploy), Ongoing Monitoring, Alerting                                                      | Zero-downtime deployment (if possible), Monitor closely post-deploy, Comms plan                               | **Rollback:** Deploy previous tagged version from `main`. **Hotfix:** Use `hotfix/*` process. | N/A (Is the source of truth - receives release merges) |
 
+```mermaid
+gitGraph
+%%{ init: { 'logLevel': 'debug', 'theme': 'base', 'gitGraph': {'showBranches': true, 'showCommitLabel': true, 'mainBranchName': 'main'} } }%%
+    commit id: "v1.1.0" type: NORMAL tag: "v1.1.0" %% Represents last production state %%
+    
+    %% === Release 1.2 Lifecycle ===
+    branch release/1.2.0
+    checkout release/1.2.0
+    commit id: "R1.2: Prep Branch" type: NORMAL
+    commit id: "R1.2: Deployed to Dev1" type: HIGHLIGHT
+    
+    %% Feature A (OneFlow - Team A/B)
+    branch feature/A-123
+    checkout feature/A-123
+    commit id: "feat(A-123): Dev Work" type: NORMAL
+    commit id: "feat(A-123): Unit Tests" type: NORMAL
+    checkout release/1.2.0
+    merge feature/A-123 id: "R1.2: Merge PR A-123" type: NORMAL
+    commit id: "R1.2: A-123 Deployed to Dev1/QC1" type: HIGHLIGHT
+    
+    %% Feature B (TBD Integration - Team C Tool 3)
+    %% This represents the PR merging work originating from tool-3/main into the release branch
+    branch feature/B-456-tool3
+    checkout feature/B-456-tool3
+    commit id: "feat(B-456): Tool 3 TBD Work" type: NORMAL
+    commit id: "feat(B-456): Tool 3 Tests" type: NORMAL
+    checkout release/1.2.0
+    merge feature/B-456-tool3 id: "R1.2: Merge PR B-456 (Tool 3)" type: NORMAL
+    commit id: "R1.2: A+B Deployed to Dev1/QC1" type: HIGHLIGHT %% DoD met in QC1 %%
+    
+    %% === Release 1.3 Lifecycle (Concurrent) ===
+    checkout main %% Branch next release from main
+    branch release/1.3.0
+    checkout release/1.3.0
+    commit id: "R1.3: Prep Branch" type: NORMAL
+    commit id: "R1.3: Deployed to Dev2" type: HIGHLIGHT
+    
+    %% Feature C (OneFlow - Team A/B)
+    branch feature/C-789
+    checkout feature/C-789
+    commit id: "feat(C-789): Dev Work" type: NORMAL
+    checkout release/1.3.0
+    merge feature/C-789 id: "R1.3: Merge PR C-789" type: NORMAL
+    commit id: "R1.3: C-789 Deployed to Dev2/QC2" type: HIGHLIGHT %% DoD met in QC2 %%
+    
+    %% === Finalizing Release 1.2 ===
+    checkout release/1.2.0
+    commit id: "R1.2: Stabilization Fixes" type: NORMAL
+    commit id: "R1.2: Deployed to QC1 (Final QA)" type: HIGHLIGHT
+    commit id: "R1.2: Deployed to PreProd (UAT)" type: REVERSE %% Use REVERSE type for visual distinction %%
+    checkout main
+    merge release/1.2.0 id: "Merge R1.2 to main" type: NORMAL
+    commit id: "PROD Deploy v1.2.0" type: NORMAL tag: "v1.2.0"
+    
+    %% === Hotfix Example ===
+    checkout main
+    branch hotfix/HF-001
+    checkout hotfix/HF-001
+    commit id: "fix(HF-001): Critical Prod Issue" type: NORMAL
+    commit id: "fix(HF-001): Tested" type: NORMAL
+    checkout main
+    merge hotfix/HF-001 id: "Merge HF-001 to main" type: NORMAL
+    commit id: "PROD Deploy v1.2.1" type: NORMAL tag: "v1.2.1"
+    
+    %% Merge Hotfix forward to active release branches
+    checkout release/1.3.0
+    merge hotfix/HF-001 id: "R1.3: Merge HF-001" type: NORMAL
+    commit id: "R1.3: C+HF Deployed to Dev2/QC2" type: HIGHLIGHT
+    
+    %% === Continue Release 1.3 ===
+    checkout release/1.3.0
+    %% ... more features merge ...
+    commit id: "R1.3: Stabilization & Final QA" type: HIGHLIGHT
+    commit id: "R1.3: Deployed to PreProd (UAT)" type: REVERSE
+    checkout main
+    merge release/1.3.0 id: "Merge R1.3 to main" type: NORMAL
+    commit id: "PROD Deploy v1.3.0" type: NORMAL tag: "v1.3.0"
+```
+
 ---
 
 ## Environment Strategy (Team C - Modified TBD for Tool 3)
@@ -245,6 +324,75 @@ This strategy applies to Team C.
 | **Pre-Production**| UAT, Final Release Validation, Prod Dry-run               | **CI/CD:** Manual trigger or auto-deploy from approved `release/*` branch (specific commit/tag) across **all** repositories.                                                 | UAT, Full Regression, Security Pen Testing, Performance Load Testing. Validate the complete integrated release package.                                         | Mimic Prod config, Use Prod-like data, Final sign-off. Ensure Tool 3 version matches what's in the tested `release/*` branch.                                             | Re-deploy previous stable build from `release/*`, Fix forward on `release/*` branch & redeploy                                                    | N/A (Deploys only from `release/*` branches)                                                                     |
 | **PROD**         | End-user operation                                          | **CI/CD:** Manual trigger deployment of a tagged commit on `main` (across **all** repositories).                                                                          | Smoke Tests (post-deploy), Ongoing Monitoring, Alerting                                                                                           | Zero-downtime deployment, Monitor closely, Comms plan. Version deployed comes *only* from `main` which received the merge from the approved `release/*.                     | **Rollback:** Deploy previous tagged version from `main`. **Hotfix:** Use `hotfix/*` process (applies to Tool 3 `main` as well).                    | N/A (Is the source of truth - receives release merges)                                                            |
 
+```mermaid
+%%{ init: { 'logLevel': 'debug', 'theme': 'base', 'gitGraph': {'showBranches': true, 'showCommitLabel': true, 'mainBranchName': 'main'} } }%%
+gitGraph
+    %% --- Initial State (Across Repos) ---
+    commit id: "START" type: NORMAL tag: "v1.1.0" %% Represents common baseline/last release %%
+
+    %% --- Team C: Tool 3 Repository (TBD) ---
+    branch tool-3/main
+    checkout tool-3/main
+    commit id: "Tool3: TBD Commit 1" type: NORMAL
+    commit id: "Tool3: TBD Commit 2" type: NORMAL
+    commit id: "Tool3: TBD Commit 3 (Ready for R1.2)" type: REVERSE %% Mark commit intended for release %%
+
+    %% --- Team C: UI Repository (OneFlow) ---
+    branch ui/main
+    checkout ui/main
+    %% Assume ui/main matches START tag v1.1.0 %%
+
+    %% === Release 1.2 Preparation ===
+    %% Branch release branches from the common baseline (or main if appropriate)
+    checkout tool-3/main
+    branch tool-3/release/1.2.0 %% Branch release from common base %%
+    checkout ui/main
+    branch ui/release/1.2.0 %% Branch release from common base %%
+
+    %% === Team C: Tool 3 Integration for Release 1.2 ===
+    checkout tool-3/main
+    %% Option 1: Create integration branch from TBD main
+    branch tool-3/integ-for-R1.2
+    checkout tool-3/integ-for-R1.2
+    commit id: "Tool3 R1.2: Integration Work" type: NORMAL
+    checkout tool-3/release/1.2.0
+    merge tool-3/integ-for-R1.2 id: "Tool3 R1.2: Merge TBD work via PR" type: NORMAL
+    commit id: "Tool3 R1.2: Deployed to Dev/QC" type: HIGHLIGHT
+
+    %% === Team C: UI Feature Work for Release 1.2 ===
+    checkout ui/release/1.2.0
+    branch ui/feature/teamC-ui-feat
+    checkout ui/feature/teamC-ui-feat
+    commit id: "UI Feat: Team C Dev Work" type: NORMAL
+    commit id: "UI Feat: Team C Tests" type: NORMAL
+    checkout ui/release/1.2.0
+    merge ui/feature/teamC-ui-feat id: "UI R1.2: Merge Team C feature PR" type: NORMAL
+    commit id: "UI R1.2: Deployed to Dev/QC" type: HIGHLIGHT
+
+    %% === Release 1.2 Stabilization & Deployment ===
+    checkout tool-3/release/1.2.0
+    commit id: "Tool3 R1.2: Stabilize & Final QA" type: HIGHLIGHT
+    commit id: "Tool3 R1.2: Deploy PreProd" type: REVERSE
+
+    checkout ui/release/1.2.0
+    commit id: "UI R1.2: Stabilize & Final QA" type: HIGHLIGHT
+    commit id: "UI R1.2: Deploy PreProd" type: REVERSE
+
+    %% === Release 1.2 Merge to Main ===
+    checkout tool-3/main
+    merge tool-3/release/1.2.0 id: "Tool3: Merge R1.2 to main" type: NORMAL
+    commit id: "Tool3 PROD: v1.2.0" type: NORMAL tag: "tool-3-v1.2.0" %% Repo-specific tag if needed %%
+
+    checkout ui/main
+    merge ui/release/1.2.0 id: "UI: Merge R1.2 to main" type: NORMAL
+    commit id: "UI PROD: v1.2.0" type: NORMAL tag: "ui-v1.2.0" %% Repo-specific tag if needed %%
+
+    %% --- Team C: Continue TBD on Tool 3 for next cycle ---
+    checkout tool-3/main
+    commit id: "Tool3: TBD Commit 4" type: NORMAL
+    commit id: "Tool3: TBD Commit 5" type: NORMAL
+```
+
 ### Key Differences for Team C (Tool 3):
 
 *   **Local/Dev:** Team C primarily works off `tool-3/main`. They need robust local/dev testing to ensure `main` is stable.
@@ -252,6 +400,108 @@ This strategy applies to Team C.
 *   **QC/Pre-Prod/Prod:** These environments ONLY deploy code that has gone through the `release/*` branch process for *all* repositories, including Tool 3. This ensures consistency and coordinated testing of release candidates. Team C's work on `tool-3/main` doesn't reach these environments directly.
 
 
-## 13. Summary
+## 13. Combined Strategy
+
+%%{ init: { 'logLevel': 'debug', 'theme': 'base', 'gitGraph': {'showBranches': true, 'showCommitLabel': true, 'mainBranchName': 'main'} } }%%
+gitGraph
+    commit id: "v1.1.0" type: NORMAL tag: "v1.1.0" %% Represents last production state (Shared Repo) %%
+
+    %% === Release 1.2 Lifecycle (Shared Repo) ===
+    branch release/1.2.0
+    checkout release/1.2.0
+    commit id: "R1.2: Prep Branch" type: NORMAL
+    commit id: "R1.2: Deployed to Dev1" type: HIGHLIGHT
+
+    %% Feature A (OneFlow - Team A/B)
+    branch feature/A-123
+    checkout feature/A-123
+    commit id: "feat(A-123): Team A/B Dev" type: NORMAL
+    commit id: "feat(A-123): Team A/B Tests" type: NORMAL
+    checkout release/1.2.0
+    merge feature/A-123 id: "R1.2: Merge PR A-123 (Team A/B)" type: NORMAL
+    commit id: "R1.2: A Deployed to Dev1/QC1" type: HIGHLIGHT
+
+    %% Feature B (Integration from Team C's TBD Process)
+    %% This branch represents the work from Team C being integrated into the shared release
+    branch feature/B-456-from-TBD
+    checkout feature/B-456-from-TBD
+    commit id: "feat(B-456): Team C TBD Work" type: NORMAL %% Represents code ready for PR %%
+    commit id: "feat(B-456): Team C Tests" type: NORMAL
+    checkout release/1.2.0
+    merge feature/B-456-from-TBD id: "R1.2: Merge PR B-456 (Team C)" type: NORMAL
+    commit id: "R1.2: A+B Deployed to Dev1/QC1" type: HIGHLIGHT %% DoD met in QC1 %%
+
+    %% === Release 1.3 Lifecycle (Concurrent) ===
+    checkout main %% Branch next release from main
+    branch release/1.3.0
+    checkout release/1.3.0
+    commit id: "R1.3: Prep Branch" type: NORMAL
+    commit id: "R1.3: Deployed to Dev2" type: HIGHLIGHT
+
+    %% Feature C (OneFlow - Team A/B)
+    branch feature/C-789
+    checkout feature/C-789
+    commit id: "feat(C-789): Team A/B Dev" type: NORMAL
+    checkout release/1.3.0
+    merge feature/C-789 id: "R1.3: Merge PR C-789 (Team A/B)" type: NORMAL
+    commit id: "R1.3: C Deployed to Dev2/QC2" type: HIGHLIGHT %% DoD met in QC2 %%
+
+    %% === Finalizing Release 1.2 ===
+    checkout release/1.2.0
+    commit id: "R1.2: Stabilization Fixes" type: NORMAL
+    commit id: "R1.2: Deployed to QC1 (Final QA)" type: HIGHLIGHT
+    commit id: "R1.2: Deployed to PreProd (UAT)" type: REVERSE
+
+    checkout main
+    merge release/1.2.0 id: "Merge R1.2 to main" type: NORMAL
+    commit id: "PROD Deploy v1.2.0" type: NORMAL tag: "v1.2.0"
+
+    %% === Hotfix Example ===
+    checkout main
+    branch hotfix/HF-001
+    checkout hotfix/HF-001
+    commit id: "fix(HF-001): Critical Prod Issue" type: NORMAL
+    commit id: "fix(HF-001): Tested" type: NORMAL
+    checkout main
+    merge hotfix/HF-001 id: "Merge HF-001 to main" type: NORMAL
+    commit id: "PROD Deploy v1.2.1" type: NORMAL tag: "v1.2.1"
+
+    %% Merge Hotfix forward to active release branches
+    checkout release/1.3.0
+    merge hotfix/HF-001 id: "R1.3: Merge HF-001" type: NORMAL
+    commit id: "R1.3: C+HF Deployed to Dev2/QC2" type: HIGHLIGHT
+
+    %% === Continue Release 1.3 ===
+    checkout release/1.3.0
+    %% ... more features merge (could be from Team A/B or Team C) ...
+    commit id: "R1.3: Add Feature D (Team A/B)" type: NORMAL
+    commit id: "R1.3: Add Feature E (Team C)" type: NORMAL
+    commit id: "R1.3: Stabilization & Final QA" type: HIGHLIGHT
+    commit id: "R1.3: Deployed to PreProd (UAT)" type: REVERSE
+    checkout main
+    merge release/1.3.0 id: "Merge R1.3 to main" type: NORMAL
+    commit id: "PROD Deploy v1.3.0" type: NORMAL tag: "v1.3.0"
+
+### How the Coordination Chart Works
+
+This chart visualizes how teams coordinate work across multiple repositories and concurrent releases using the defined branching strategy:
+
+*   **Shared Baseline:** All work originates from a common production state, represented by a tag (e.g., `v1.1.0`).
+*   **Parallel Release Branches:** `release/1.2.0` and `release/1.3.0` branches are created and exist simultaneously across the relevant repositories (`ui/`, `t1/`, `t2/`, `t3/`). This allows work for different future releases to progress independently.
+*   **Targeted Feature Merges:** Teams merge their completed features into the *specific release branch* they are intended for.
+    *   Example: A feature for release 1.2 (`A-T1-R1.2`) merges into `t1/release/1.2.0`.
+    *   Example: A feature for release 1.3 (`B-UI-R1.3`) merges into `ui/release/1.3.0`.
+    *   This applies whether the feature was developed using OneFlow (`feature/*` branch) or integrated from TBD (`t3/main`).
+*   **TBD Integration:** Team C's Trunk-Based Development work (done on `t3/main`) is formally brought into the release process. A specific commit or set of commits from `t3/main` is identified and merged into the correct target release branch (e.g., `t3/release/1.2.0` or `t3/release/1.3.0`) via a dedicated integration step (like a PR). This ensures TBD work follows the same testing and deployment path as other features for that release.
+*   **Concurrent Development:** The chart shows commits and merges happening on both `release/1.2.0` and `release/1.3.0` branches at the same time, reflecting parallel work streams.
+*   **Synchronized Stabilization & Deployment:** While development merges might happen at different times, the later stages for a *single release* are coordinated across all repositories:
+    *   All `release/1.2.0` branches (in `ui/`, `t1/`, `t2/`, `t3/`) enter stabilization/QA together.
+    *   They are deployed to Pre-Production together for integrated UAT.
+    *   They are merged to their respective `main` branches around the same time.
+*   **Unified Release Tag:** A single tag (e.g., `tag:"v1.2.0"`) applied after the coordinated merges to `main` marks the definitive state of the entire product for that production release, encompassing all team contributions across all repositories.
+
+**Core Principle:** Individual team workflows, regardless of internal branching strategy (OneFlow vs. TBD), consistently feed into shared, **release-specific branches** (`release/*`). These release branches act as the integration and coordination points, ensuring that all necessary code is tested, stabilized, and deployed together as a cohesive product release.
+
+## 14. Summary
 
 This strategy provides the flexibility for teams to use their preferred branching models while maintaining organizational consistency through naming, testing, and delivery governance. It ensures agile best practices, full testability per sprint, and supports overlapping and parallel release cycles. Notification and coordination processes ensure that all teams are aware of code readiness, and that quality assurance happens at the correct stage. Team C’s use of Trunk-Based Development is preserved, with safeguards to prevent integration issues and maintain alignment with overall product delivery.

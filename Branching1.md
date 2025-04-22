@@ -402,6 +402,7 @@ gitGraph
 
 ## 13. Combined Strategy
 
+```mermaid
 %%{ init: { 'logLevel': 'debug', 'theme': 'base', 'gitGraph': {'showBranches': true, 'showCommitLabel': true, 'mainBranchName': 'main'} } }%%
 gitGraph
     commit id: "v1.1.0" type: NORMAL tag: "v1.1.0" %% Represents last production state (Shared Repo) %%
@@ -481,6 +482,7 @@ gitGraph
     checkout main
     merge release/1.3.0 id: "Merge R1.3 to main" type: NORMAL
     commit id: "PROD Deploy v1.3.0" type: NORMAL tag: "v1.3.0"
+```
 
 ### How the Coordination Chart Works
 

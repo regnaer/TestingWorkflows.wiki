@@ -255,3 +255,78 @@ graph TD
 3. Enforce stricter rules for production deployments:
    - Require testing and sign-off in Pre-Prod before deploying to production.
    - Use automated smoke tests to ensure stability immediately after deployment.
+
+
+# Recommendation for Shared Environment Usage Across Multiple Releases
+
+When multiple releases (e.g., Release 1.1 and Release 1.2 or Release 2.1 and Release 2.2) need to share a single environment (e.g., QC1 or QC2), the following generic strategy should be used to ensure effective testing and avoid conflicts, while also allowing flexibility for emergencies:
+
+---
+
+## 1. Environment Assignment
+- Assign the shared environment to all relevant releases but establish a **clear schedule** to alternate its usage.
+- Example scheduling strategies:
+  - **Time-Based Slots:** Allocate specific time slots (e.g., mornings for Release 1.1, afternoons for Release 1.2).
+  - **Day-Based Scheduling:** Assign even-numbered days for one release (e.g., Release 1.1) and odd-numbered days for another (e.g., Release 1.2).
+- Ensure this schedule is documented and shared with all teams involved.
+
+---
+
+## 2. Branching and Deployment
+- Each release must have its own dedicated branches in the shared repositories:
+  - For example:
+    - `release/1.1-ui` and `release/1.2-ui` for the UI repository.
+    - `release/1.1-services` and `release/1.2-services` for the Services repository.
+- When deploying to the shared environment:
+  - Deploy the **specific release branches** corresponding to the release being tested.
+  - Ensure that changes from earlier releases are merged into future release branches as needed.
+
+---
+
+## 3. Communication and Coordination
+- Use a shared tracker (e.g., GitHub Projects or a scheduling tool) to:
+  - Document which release is currently deployed in the environment.
+  - Clearly indicate when the environment will switch to the next release.
+- Communicate the schedule and current state of the environment with all relevant teams to avoid conflicts.
+
+---
+
+## 4. Automation for Environment Switching
+- Automate the process of deploying the correct release branches to the shared environment:
+  - Use CI/CD pipelines to deploy and validate the appropriate branches during the assigned time slot.
+  - Include automated checks to verify that the correct branches are deployed before testing begins.
+- Automating this process reduces manual errors and ensures consistency in deployments.
+
+---
+
+## 5. Testing Best Practices
+- Ensure that:
+  - All test cases for one release are executed and signed off **before switching** to another release.
+  - Each release's test results are documented and stored separately to avoid confusion.
+- If critical fixes are required for a release, they should be merged into the respective branches and redeployed to the shared environment for re-testing.
+
+---
+
+## 6. Environment Reset
+- After testing is complete for one release, **reset the shared environment** before deploying the next release.
+- This ensures a clean slate for testing and avoids conflicts between releases.
+
+---
+
+## 7. Manual Override for Emergency Testing
+- In case of **emergency testing needs**, allow for **manual overrides** to adjust the schedule:
+  - Notify all relevant teams immediately about the change.
+  - Update the shared tracker to reflect the new testing schedule and environment state.
+  - Once the emergency testing is complete, reset the environment and return to the original schedule.
+
+---
+
+## 8. Alternative Option: Temporary Use of Another Environment
+If alternating between releases in a shared environment is not feasible due to time constraints, consider temporarily repurposing another environment:
+- Use one shared environment (e.g., QC1) for one release and temporarily repurpose another environment (e.g., QC2 or Pre-Prod) for the other release.
+- Ensure the repurposed environment is reset and returned to its intended purpose after testing is complete.
+
+---
+
+### Summary
+Following these steps ensures that multiple releases can share a single environment effectively without conflicts, while providing flexibility for emergency testing or other unforeseen needs.

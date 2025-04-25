@@ -1,6 +1,6 @@
 # Storing GitHub Data in an Intermediate Database or Datalake
 
-This guide explains how to fetch GitHub data (including **ProjectV2 fields**), store it in an intermediate database or datalake, and connect it to Power BI for analytics.
+This guide explains how to fetch GitHub data (including **ProjectV2 fields**), store it in an intermediate database or datalake, and connect it to Power BI for analytics. Additionally, it includes enhancements to track **daily snapshots** of ProjectV2 fields to enable historical analysis.
 
 ---
 
@@ -18,19 +18,27 @@ This guide explains how to fetch GitHub data (including **ProjectV2 fields**), s
 ---
 
 ### 1.2. Write a Script to Query GitHub Data
-Use the GitHub GraphQL API to fetch **ProjectV2 fields** like text, number, date, single-select, and iteration fields.
+Use the GitHub GraphQL API to fetch **ProjectV2 fields** like text, number, date, single-select, and iteration fields. The script is designed to take **daily snapshots** of the fetched data.
 
-#### Example Python Script
-```python
+#### Enhanced Python Script for Daily Snapshots
+```python name=fetch_daily_projectv2_data.py
 import requests
+import psycopg2
 import json
-import time
+from datetime import datetime
 
-# GitHub API settings
+# GitHub API and Database Settings
 GITHUB_API_URL = "https://api.github.com/graphql"
 TOKEN = "your_personal_access_token"  # Replace with your PAT
-PROJECT_ID = "Project Node ID"  # Replace with your Project ID
+PROJECT_ID = "PVT_kwHOAYT8e84A0x6m"  # Replace with your Project ID
+DB_SETTINGS = {
+    "dbname": "your_db_name",
+    "user": "your_db_user",
+    "password": "your_db_password",
+    "host": "your_db_host"
+}
 
+# Fetch Issues with ProjectV2 Fields
 def fetch_project_issues():
     headers = {"Authorization": f"Bearer {TOKEN}"}
     query = """
@@ -39,7 +47,6 @@ def fetch_project_issues():
         ... on ProjectV2 {
           id
           title
-          number
           items(first: 100, after: $afterCursor) {
             nodes {
               id
@@ -100,17 +107,66 @@ def fetch_project_issues():
             break
         after_cursor = page_info["endCursor"]
 
-        # Avoid hitting API rate limits
-        time.sleep(1)
-
     return all_issues
 
-# Fetch and store data
+# Store Issues in Database
+def store_issues_in_db(issues):
+    conn = psycopg2.connect(**DB_SETTINGS)
+    cursor = conn.cursor()
+
+    snapshot_date = datetime.utcnow()
+
+    for issue in issues:
+        content = issue.get("content", {})
+        field_values = issue.get("fieldValues", {}).get("nodes", [])
+
+        # Insert issue data
+        cursor.execute(
+            """
+            INSERT INTO issues (id, number, title, state, created_at, updated_at, closed_at, url, author, repository, snapshot_date)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (id, snapshot_date) DO NOTHING
+            """,
+            (
+                content.get("id"),
+                content.get("number"),
+                content.get("title"),
+                content.get("state"),
+                content.get("createdAt"),
+                content.get("updatedAt"),
+                content.get("closedAt"),
+                content.get("url"),
+                content.get("author", {}).get("login"),
+                content.get("repository", {}).get("nameWithOwner"),
+                snapshot_date,
+            ),
+        )
+
+        # Insert field values
+        for field in field_values:
+            if "text" in field:
+                cursor.execute(
+                    """
+                    INSERT INTO project_fields (issue_id, field_name, field_value, snapshot_date)
+                    VALUES (%s, %s, %s, %s)
+                    """,
+                    (
+                        content.get("id"),
+                        field["field"].get("name"),
+                        field["text"],
+                        snapshot_date,
+                    ),
+                )
+
+    conn.commit()
+    cursor.close()
+    conn.close()
+
+# Main Execution
 if __name__ == "__main__":
     issues = fetch_project_issues()
-    with open("project_issues.json", "w") as f:
-        json.dump(issues, f, indent=2)
-    print("Data saved to project_issues.json")
+    store_issues_in_db(issues)
+    print("Daily snapshot saved to database.")
 ```
 
 ---
@@ -128,10 +184,10 @@ if __name__ == "__main__":
 ### 2.2. Create a Database Schema
 Define tables to store the fetched data.
 
-#### Example: Issues Table
+#### Issues Table
 ```sql
 CREATE TABLE issues (
-    id TEXT PRIMARY KEY,
+    id TEXT,
     number INT,
     title TEXT,
     state TEXT,
@@ -140,19 +196,20 @@ CREATE TABLE issues (
     closed_at TIMESTAMP,
     url TEXT,
     author TEXT,
-    assignee TEXT,
-    labels JSONB,
-    milestone TEXT,
-    repository TEXT
+    repository TEXT,
+    snapshot_date TIMESTAMP,
+    PRIMARY KEY (id, snapshot_date)
 );
 ```
 
-#### Example: Project Fields Table
+#### Project Fields Table
 ```sql
 CREATE TABLE project_fields (
     issue_id TEXT,
     field_name TEXT,
     field_value TEXT,
+    snapshot_date TIMESTAMP,
+    PRIMARY KEY (issue_id, field_name, snapshot_date),
     FOREIGN KEY (issue_id) REFERENCES issues (id)
 );
 ```
@@ -160,58 +217,7 @@ CREATE TABLE project_fields (
 ---
 
 ### 2.3. Write Data to the Database
-Update the script to insert fetched data into the database.
-
-#### Example: Save Data to PostgreSQL
-```python
-import psycopg2
-
-def save_to_database(data):
-    conn = psycopg2.connect(
-        dbname="your_db_name",
-        user="your_db_user",
-        password="your_db_password",
-        host="your_db_host"
-    )
-    cursor = conn.cursor()
-
-    for issue in data:
-        content = issue["content"]
-        cursor.execute(
-            """
-            INSERT INTO issues (id, number, title, state, created_at, updated_at, closed_at, url, author, repository)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            ON CONFLICT (id) DO NOTHING
-            """,
-            (
-                content["id"],
-                content["number"],
-                content["title"],
-                content["state"],
-                content["createdAt"],
-                content["updatedAt"],
-                content["closedAt"],
-                content["url"],
-                content["author"]["login"],
-                content["repository"]["nameWithOwner"],
-            ),
-        )
-
-        # Insert field values
-        for field in issue["fieldValues"]["nodes"]:
-            if "text" in field:
-                cursor.execute(
-                    """
-                    INSERT INTO project_fields (issue_id, field_name, field_value)
-                    VALUES (%s, %s, %s)
-                    """,
-                    (content["id"], field["field"]["name"], field["text"]),
-                )
-
-    conn.commit()
-    cursor.close()
-    conn.close()
-```
+Update the script to insert fetched data into the database, ensuring that snapshots are stored with their respective `snapshot_date`.
 
 ---
 
